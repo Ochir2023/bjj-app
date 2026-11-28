@@ -40,6 +40,7 @@ const screenNames = {
   pro: "CoachControl PRO",
   competition: "Соревнования",
   club: "Руководителю",
+  training: "План тренировок",
 };
 const plural = (n, one, few, many) =>
   n % 10 === 1 && n % 100 !== 11
@@ -198,6 +199,7 @@ function render() {
   else if (currentScreen === "expenses") renderExpenses();
   else if (currentScreen === "competition") renderCompetition(tools, list);
   else if (currentScreen === "club") renderClubAnalytics(tools, list);
+  else if (currentScreen === "training") renderTrainingPlans(tools, list);
   else renderUtility(tools);
   renderNav();
 }
@@ -289,6 +291,7 @@ function renderDashboard() {
   button(util, "Заявка на соревнования", () => navigate("competition"));
   button(util, "Статистика клуба", () => navigate("club"));
   box.appendChild(util);
+  renderTrainingHome(box);
 }
 function renderGroups(tools, list) {
   button(
@@ -881,6 +884,7 @@ function initDrawer() {
     ["expenses", "Расходы"],
     ["competition", "Соревнования"],
     ["club", "Руководителю"],
+    ["training", "План тренировок"],
     ["export", "Экспорт"],
     ["backup", "Резервная копия"],
     ["settings", "Настройки"],

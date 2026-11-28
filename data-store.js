@@ -92,6 +92,25 @@
       payments: s.payments === undefined ? {} : clone(s.payments),
     }));
   }
+  function validateTrainings(rows) {
+    if (!Array.isArray(rows) || rows.length > 20000)
+      throw Error("Повреждён журнал тренировок.");
+    const seen = new Set();
+    rows.forEach((v) => {
+      if (!object(v) || typeof v.id !== "string" || !v.id || seen.has(v.id) ||
+          typeof v.groupId !== "string" || !v.groupId ||
+          typeof v.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.date) ||
+          Number.isNaN(Date.parse(v.date)) ||
+          new Date(v.date + "T00:00:00Z").toISOString().slice(0,10) !== v.date ||
+          !["planned","done"].includes(v.status))
+        throw Error("Повреждена тренировка.");
+      seen.add(v.id);
+      for (const k of ["time","topic","technique","drills","notes"]) {
+        if (typeof v[k] !== "string" || v[k].length > 5000)
+          throw Error("Некорректное поле плана: " + k);
+      }
+    });
+  }
   function create(storage, options = {}) {
     const accounting = options.accounting;
     let expected,
@@ -122,6 +141,7 @@
             throw Error("Неизвестная версия или повреждённая схема.");
           validate(state.students, state.expenses, true);
           validate(state.archivedStudents, state.archivedExpenses, true);
+          if (state.trainingSessions !== undefined) validateTrainings(state.trainingSessions);
         } else {
           const modern = storage.getItem("bjj_students"),
             legacy = storage.getItem("students");
@@ -246,7 +266,7 @@
         throw Error("Текущая база изменилась в другой вкладке.");
       return { removed: removable.length, remaining: storageUsage().snapshots };
     }
-    function commit(students, expenses, finance) {
+    function commit(students, expenses, finance, trainingSessions) {
       if (blocked)
         throw Error(
           error || "Запись заблокирована для защиты исходных данных.",
@@ -263,6 +283,10 @@
       const next = clone(state);
       next.students = clone(students);
       next.expenses = clone(expenses);
+      if (trainingSessions !== undefined) {
+        validateTrainings(trainingSessions);
+        next.trainingSessions = clone(trainingSessions);
+      }
       next.revision++;
       next.archivedStudents.push(
         ...state.students.filter((s) => !students.some((n) => n.id === s.id)),

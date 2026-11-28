@@ -350,6 +350,7 @@ const initialData = dataStore.load();
 let students = initialData.students;
 let expenses = initialData.expenses; // Immutable legacy expense source.
 let finance = initialData.finance;
+let trainingSessions = initialData.trainingSessions || [];
 
 let payId=null, delId=null, editId=null;
 let sheetId=null;
@@ -369,12 +370,13 @@ async function save(){
     const nextStudents = JSON.parse(JSON.stringify(students));
     const nextExpenses = JSON.parse(JSON.stringify(expenses));
     const nextFinance = CoachFinance.copy(finance);
-    const saved = await navigator.locks.request("coachcontrol-data-write", () => dataStore.commit(nextStudents, nextExpenses, nextFinance));
+    const saved = await navigator.locks.request("coachcontrol-data-write", () => dataStore.commit(nextStudents, nextExpenses, nextFinance, trainingSessions));
     finance = saved.finance;
     return true;
   } catch(error) {
     const previous = dataStore.snapshot();
     students = previous.students; expenses = previous.expenses; finance = previous.finance;
+    trainingSessions = previous.trainingSessions || [];
     alert("Изменения не сохранены. Запись остановлена. " + error.message +
       " Если закончилось место, откройте меню → Резервная копия → Аварийный JSON. " +
       "После проверки сохранённого файла можно освободить место от старых снимков. Не очищайте Safari.");
@@ -756,6 +758,7 @@ if("serviceWorker" in navigator){
 </script>
 <script src="financial-ui.js"></script>
 <script src="competition.js"></script>
+<script src="training-plans.js"></script>
 <script src="mobile-ui.js"></script>
 </body>
 </html>
