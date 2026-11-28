@@ -1,5 +1,5 @@
 /* Versioned complete shell. Never writes or removes localStorage/financial data. */
-const CACHE_NAME = "coachcontrol-shell-v7";
+const CACHE_NAME = "coachcontrol-shell-v8";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./financial-ui.js",
   "./mobile-ui.js",
   "./competition.js",
+  "./training-plans.js",
   "./mobile-ui.css",
   "./icons/app-icon.svg",
   "./icons/icon-180.png",
