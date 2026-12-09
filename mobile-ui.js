@@ -658,6 +658,7 @@ function renderUtility(parent) {
     const privacy = document.createElement("div");
     privacy.className = "settings-row";
     button(privacy, "Резервная копия JSON", () => navigate("backup"), "backup");
+    button(privacy, "Проверить обновления приложения", checkForCoachUpdate, "settings");
     button(privacy, "Архив учеников", openArchive, "groups");
     button(privacy, "Без определённого года", openLegacy, "backup");
     button(privacy, "Журнал изменений", () => openAudit(), "expenses");
@@ -1236,6 +1237,34 @@ uiObserver.observe(document.body, {
 // Render the requested location without writing application data.
 applyRoute(initialRoute);
 
+let coachUpdateInProgress = false;
+async function activateCoachUpdate(reg) {
+  if (!reg?.waiting) return false;
+  const openForms = [...document.querySelectorAll(".modal:not(.hidden),.sheet:not(.hidden)")];
+  if (openForms.length) {
+    alert("Сначала сохраните или закройте открытую форму.");
+    return false;
+  }
+  if (!confirm("Обновить интерфейс CoachControl сейчас? Текущие ученики и платежи не удалятся. На всякий случай сохраните JSON-копию, если давно её не делали.")) return false;
+  let changed = false;
+  const onChange = () => {if (!changed) {changed = true;location.reload();}};
+  navigator.serviceWorker.addEventListener("controllerchange",onChange,{once:true});
+  reg.waiting.postMessage({type:"ACTIVATE_UPDATE"});
+  return true;
+}
+async function checkForCoachUpdate() {
+  if (!("serviceWorker" in navigator) || coachUpdateInProgress) return;
+  coachUpdateInProgress = true;
+  try {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) reg = await navigator.serviceWorker.register("./sw.js");
+    if (reg.waiting) {await activateCoachUpdate(reg);return;}
+    await reg.update();
+    if (reg.waiting) {await activateCoachUpdate(reg);return;}
+    alert("Проверка выполнена. Если версия только что скачалась, в меню «Настройки» повторите проверку, чтобы установить её. Данные не очищайте.");
+  } catch(e) {alert("Не удалось проверить обновления: "+e.message);}
+  finally {coachUpdateInProgress = false;}
+}
 // Do not activate an update in the middle of an unsaved form.
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
@@ -1250,8 +1279,14 @@ if ("serviceWorker" in navigator) {
             message.id = "updateNotice";
             message.className = "toast";
             message.setAttribute("role", "status");
-            message.textContent =
-              "Новая версия готова. После сохранения закройте вкладки CoachControl и откройте приложение снова.";
+            message.textContent = "Обновление CoachControl доступно. ";
+            const trigger = document.createElement("button");
+            trigger.type = "button";
+            trigger.textContent = "Обновить";
+            trigger.className = "btn mini";
+            trigger.style.marginLeft = "12px";
+            trigger.onclick = () => activateCoachUpdate(reg);
+            message.appendChild(trigger);
             document.body.appendChild(message);
           }
         }
