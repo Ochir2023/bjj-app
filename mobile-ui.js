@@ -223,6 +223,23 @@ function metric(parent, label, value, cls = "") {
   el.innerHTML = `<div class="metric-label">${esc(label)}</div><div class="metric-value ${cls}">${esc(value)}</div>`;
   parent.appendChild(el);
 }
+function paymentDrilldown(status) {
+  groupFilter = status;
+  searchText = "";
+  paymentGroupId = "all";
+  navigate("payments");
+}
+function clickableMetric(parent, label, value, status, cls = "") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "metric";
+  b.style.textAlign = "left";
+  b.style.cursor = "pointer";
+  b.setAttribute("aria-label", label + ": " + value + ". Открыть список учеников");
+  b.innerHTML = `<div class="metric-label">${esc(label)}</div><div class="metric-value ${esc(cls)}">${esc(value)}</div><span class="small">Показать учеников ›</span>`;
+  b.onclick = () => paymentDrilldown(status);
+  parent.appendChild(b);
+}
 function renderDashboard() {
   const box = document.getElementById("financialDashboard"),
     p = periodFor(monthIndex),
@@ -250,9 +267,10 @@ function renderDashboard() {
   box.appendChild(note);
   const counts = document.createElement("div");
   counts.className = "count-grid";
-  metric(counts, "Оплатили", a.paidCount);
-  metric(counts, "С долгом", a.debtCount, a.debtCount ? "red" : "");
-  metric(counts, "Не посещают", a.noShowCount);
+  clickableMetric(counts, "Оплатили", a.paidCount, "paid");
+  const notFullyPaid = students.filter((s) => !financialStatus(s).fullyPaid).length;
+  clickableMetric(counts, "Не оплатили", notFullyPaid, "unpaid", notFullyPaid ? "red" : "");
+  clickableMetric(counts, "Не посещают", a.noShowCount, "noshow");
   box.appendChild(counts);
   const title = document.createElement("div");
   title.className = "section-title";
@@ -449,11 +467,12 @@ function renderPaymentTiles() {
   const rail = document.createElement("div");
   rail.className = "group-rail";
   const gs = activeGroups();
-  if (!gs.some((g) => g.id === paymentGroupId))
-    paymentGroupId = gs[0]?.id || null;
+  if (paymentGroupId !== "all" && !gs.some((g) => g.id === paymentGroupId))
+    paymentGroupId = gs[0]?.id || "all";
   const move = (delta) => {
-    const i = gs.findIndex((g) => g.id === paymentGroupId);
-    paymentGroupId = gs[(i + delta + gs.length) % gs.length]?.id || null;
+    const options = ["all", ...gs.map(g => g.id)];
+    const i = options.indexOf(paymentGroupId);
+    paymentGroupId = options[(i + delta + options.length) % options.length] || "all";
     render();
     document
       .querySelector(".group-tabs .active")
@@ -466,6 +485,11 @@ function renderPaymentTiles() {
   const tabs = document.createElement("div");
   tabs.className = "group-tabs";
   tabs.setAttribute("aria-label", "Группы оплаты");
+  const allGroupsTab = button(
+    tabs, "Все группы", () => { paymentGroupId = "all"; render(); },
+    null, "pay-subtab" + (paymentGroupId === "all" ? " active" : "")
+  );
+  allGroupsTab.setAttribute("aria-pressed", paymentGroupId === "all");
   for (const g of gs) {
     const b = button(
       tabs,
@@ -498,8 +522,8 @@ function renderPaymentTiles() {
     render();
   };
   tools.appendChild(sort);
-  const rows = searchText ? students : membersOf(paymentGroupId);
-  if (paymentGroupId)
+  const rows = searchText || paymentGroupId === "all" ? students : membersOf(paymentGroupId);
+  if (paymentGroupId && paymentGroupId !== "all")
     payGroup =
       finance.groups.find((g) => g.id === paymentGroupId)?.name || payGroup;
   renderStudentTiles(filteredPeople(rows));
