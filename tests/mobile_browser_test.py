@@ -112,7 +112,9 @@ class MobileBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.locator('#modalExp').is_visible())
 
     def test_reconciliation_shows_each_payment_and_possible_duplicate(self):
-        self.login(); self.add()
+        self.login()
+        self.page.evaluate('monthIndex=10;yearIndex=2026;render()')
+        self.add()
         self.page.evaluate("""async () => {
           const id = students[0].id;
           await financialAction(f => {
