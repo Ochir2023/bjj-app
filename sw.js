@@ -1,5 +1,5 @@
 /* Versioned complete shell. Never writes or removes localStorage/financial data. */
-const CACHE_NAME = "coachcontrol-shell-v9";
+const CACHE_NAME = "coachcontrol-shell-v10";
 const ASSETS = [
   "./",
   "./index.html",
@@ -27,6 +27,11 @@ self.addEventListener("install", (event) => {
     })(),
   );
   // No skipWaiting: an update waits for old tabs to close, avoiding mixed UI versions.
+});
+// Only activate a waiting update after the user explicitly requests it.
+// All app data remains in localStorage; service workers only manage static files.
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "ACTIVATE_UPDATE") self.skipWaiting();
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(

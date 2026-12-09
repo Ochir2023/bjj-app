@@ -223,6 +223,23 @@ function metric(parent, label, value, cls = "") {
   el.innerHTML = `<div class="metric-label">${esc(label)}</div><div class="metric-value ${cls}">${esc(value)}</div>`;
   parent.appendChild(el);
 }
+function paymentDrilldown(status) {
+  groupFilter = status;
+  searchText = "";
+  paymentGroupId = "all";
+  navigate("payments");
+}
+function clickableMetric(parent, label, value, status, cls = "") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "metric";
+  b.style.textAlign = "left";
+  b.style.cursor = "pointer";
+  b.setAttribute("aria-label", label + ": " + value + ". Открыть список учеников");
+  b.innerHTML = `<div class="metric-label">${esc(label)}</div><div class="metric-value ${esc(cls)}">${esc(value)}</div><span class="small">Показать учеников ›</span>`;
+  b.onclick = () => paymentDrilldown(status);
+  parent.appendChild(b);
+}
 function renderDashboard() {
   const box = document.getElementById("financialDashboard"),
     p = periodFor(monthIndex),
@@ -250,9 +267,10 @@ function renderDashboard() {
   box.appendChild(note);
   const counts = document.createElement("div");
   counts.className = "count-grid";
-  metric(counts, "Оплатили", a.paidCount);
-  metric(counts, "С долгом", a.debtCount, a.debtCount ? "red" : "");
-  metric(counts, "Не посещают", a.noShowCount);
+  clickableMetric(counts, "Оплатили", a.paidCount, "paid");
+  const notFullyPaid = students.filter((s) => !financialStatus(s).fullyPaid).length;
+  clickableMetric(counts, "Не оплатили", notFullyPaid, "unpaid", notFullyPaid ? "red" : "");
+  clickableMetric(counts, "Не посещают", a.noShowCount, "noshow");
   box.appendChild(counts);
   const title = document.createElement("div");
   title.className = "section-title";
@@ -449,11 +467,12 @@ function renderPaymentTiles() {
   const rail = document.createElement("div");
   rail.className = "group-rail";
   const gs = activeGroups();
-  if (!gs.some((g) => g.id === paymentGroupId))
-    paymentGroupId = gs[0]?.id || null;
+  if (paymentGroupId !== "all" && !gs.some((g) => g.id === paymentGroupId))
+    paymentGroupId = gs[0]?.id || "all";
   const move = (delta) => {
-    const i = gs.findIndex((g) => g.id === paymentGroupId);
-    paymentGroupId = gs[(i + delta + gs.length) % gs.length]?.id || null;
+    const options = ["all", ...gs.map(g => g.id)];
+    const i = options.indexOf(paymentGroupId);
+    paymentGroupId = options[(i + delta + options.length) % options.length] || "all";
     render();
     document
       .querySelector(".group-tabs .active")
@@ -466,6 +485,11 @@ function renderPaymentTiles() {
   const tabs = document.createElement("div");
   tabs.className = "group-tabs";
   tabs.setAttribute("aria-label", "Группы оплаты");
+  const allGroupsTab = button(
+    tabs, "Все группы", () => { paymentGroupId = "all"; render(); },
+    null, "pay-subtab" + (paymentGroupId === "all" ? " active" : "")
+  );
+  allGroupsTab.setAttribute("aria-pressed", paymentGroupId === "all");
   for (const g of gs) {
     const b = button(
       tabs,
@@ -498,8 +522,8 @@ function renderPaymentTiles() {
     render();
   };
   tools.appendChild(sort);
-  const rows = searchText ? students : membersOf(paymentGroupId);
-  if (paymentGroupId)
+  const rows = searchText || paymentGroupId === "all" ? students : membersOf(paymentGroupId);
+  if (paymentGroupId && paymentGroupId !== "all")
     payGroup =
       finance.groups.find((g) => g.id === paymentGroupId)?.name || payGroup;
   renderStudentTiles(filteredPeople(rows));
@@ -634,6 +658,7 @@ function renderUtility(parent) {
     const privacy = document.createElement("div");
     privacy.className = "settings-row";
     button(privacy, "Резервная копия JSON", () => navigate("backup"), "backup");
+    button(privacy, "Проверить обновления приложения", checkForCoachUpdate, "settings");
     button(privacy, "Архив учеников", openArchive, "groups");
     button(privacy, "Без определённого года", openLegacy, "backup");
     button(privacy, "Журнал изменений", () => openAudit(), "expenses");
@@ -1212,6 +1237,34 @@ uiObserver.observe(document.body, {
 // Render the requested location without writing application data.
 applyRoute(initialRoute);
 
+let coachUpdateInProgress = false;
+async function activateCoachUpdate(reg) {
+  if (!reg?.waiting) return false;
+  const openForms = [...document.querySelectorAll(".modal:not(.hidden),.sheet:not(.hidden)")];
+  if (openForms.length) {
+    alert("Сначала сохраните или закройте открытую форму.");
+    return false;
+  }
+  if (!confirm("Обновить интерфейс CoachControl сейчас? Текущие ученики и платежи не удалятся. На всякий случай сохраните JSON-копию, если давно её не делали.")) return false;
+  let changed = false;
+  const onChange = () => {if (!changed) {changed = true;location.reload();}};
+  navigator.serviceWorker.addEventListener("controllerchange",onChange,{once:true});
+  reg.waiting.postMessage({type:"ACTIVATE_UPDATE"});
+  return true;
+}
+async function checkForCoachUpdate() {
+  if (!("serviceWorker" in navigator) || coachUpdateInProgress) return;
+  coachUpdateInProgress = true;
+  try {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) reg = await navigator.serviceWorker.register("./sw.js");
+    if (reg.waiting) {await activateCoachUpdate(reg);return;}
+    await reg.update();
+    if (reg.waiting) {await activateCoachUpdate(reg);return;}
+    alert("Проверка выполнена. Если версия только что скачалась, в меню «Настройки» повторите проверку, чтобы установить её. Данные не очищайте.");
+  } catch(e) {alert("Не удалось проверить обновления: "+e.message);}
+  finally {coachUpdateInProgress = false;}
+}
 // Do not activate an update in the middle of an unsaved form.
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
@@ -1226,8 +1279,14 @@ if ("serviceWorker" in navigator) {
             message.id = "updateNotice";
             message.className = "toast";
             message.setAttribute("role", "status");
-            message.textContent =
-              "Новая версия готова. После сохранения закройте вкладки CoachControl и откройте приложение снова.";
+            message.textContent = "Обновление CoachControl доступно. ";
+            const trigger = document.createElement("button");
+            trigger.type = "button";
+            trigger.textContent = "Обновить";
+            trigger.className = "btn mini";
+            trigger.style.marginLeft = "12px";
+            trigger.onclick = () => activateCoachUpdate(reg);
+            message.appendChild(trigger);
             document.body.appendChild(message);
           }
         }
