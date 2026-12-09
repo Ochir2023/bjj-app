@@ -318,7 +318,9 @@ function filteredPeople(rows) {
   if (groupFilter === "paid")
     arr = arr.filter((s) => financialStatus(s).fullyPaid);
   if (groupFilter === "unpaid")
-    arr = arr.filter((s) => financialStatus(s).debt > 0);
+    // "Не оплатил" means no full payment in the selected month, including
+    // students without an accrual yet. Do not invent a charge or debt.
+    arr = arr.filter((s) => !financialStatus(s).fullyPaid);
   if (groupFilter === "noshow")
     arr = arr.filter((s) => financialStatus(s).noShow);
   return arr.sort((a, b) => {
@@ -363,12 +365,30 @@ function renderGroup(tools, list) {
 function renderStudentTiles(arr) {
   const list = document.getElementById("list");
   if (!arr.length) {
-    empty(
-      list,
-      searchText
-        ? "Никого не нашли. Попробуйте другое ФИО."
-        : "Здесь пока нет учеников с выбранным статусом.",
-    );
+    const chosenPeriod = periodFor(monthIndex);
+    const message = searchText
+      ? "С выбранным статусом и поиском совпадений нет. Очистите поиск по ФИО."
+      : groupFilter === "paid"
+        ? "За " + chosenPeriod + " нет учеников со статусом «Оплатил». Проверьте месяц или начисления."
+        : groupFilter === "unpaid"
+          ? "За " + chosenPeriod + " неоплативших учеников нет."
+          : groupFilter === "noshow"
+            ? "За " + chosenPeriod + " отметок «Не ходил» нет."
+            : "В этой группе нет учеников.";
+    empty(list, message);
+    const periods = [...new Set([
+      ...finance.charges.map(c=>c.period),
+      ...finance.payments.filter(p=>!p.voided).map(p=>p.period)
+    ])].filter(p=>p < chosenPeriod).sort().reverse();
+    if (groupFilter === "paid" && periods.length && !searchText) {
+      const previous = periods[0];
+      button(list, "Посмотреть " + previous, () => {
+        const [year, month] = previous.split("-").map(Number);
+        yearIndex = year;
+        monthIndex = month - 1;
+        render();
+      }, null, "btn");
+    }
     return;
   }
   arr.forEach((s) => {
