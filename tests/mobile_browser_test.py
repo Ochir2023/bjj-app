@@ -184,6 +184,23 @@ class MobileBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate('groupFilter'),'paid')
         self.assertEqual(self.page.evaluate('finance.charges.filter(c=>c.period==="2026-12").length'),0)
 
+    def test_dashboard_paid_unpaid_cards_open_all_group_lists(self):
+        self.login(); self.seed()
+        self.page.evaluate('navigate("home")')
+        self.page.get_by_role('button',name='Оплатили: 2. Открыть список учеников').click()
+        self.assertEqual(self.page.evaluate('currentScreen'), 'payments')
+        self.assertEqual(self.page.evaluate('paymentGroupId'), 'all')
+        self.assertEqual(self.page.evaluate('groupFilter'), 'paid')
+        self.assertEqual(self.page.locator('#list .tile').count(),2)
+        self.page.get_by_role('button',name='Главная',exact=True).click()
+        self.page.get_by_role('button',name='Не оплатили: 4. Открыть список учеников').click()
+        self.assertEqual(self.page.evaluate('groupFilter'),'unpaid')
+        self.assertEqual(self.page.locator('#list .tile').count(),4)
+        self.assertIn('Александр Константинович Михайлов',self.page.locator('#list').inner_text())
+        self.page.locator('#list .tile').first.click()
+        self.assertTrue(self.page.locator('#modalInfo').is_visible())
+        self.assertEqual(self.page.evaluate('finance.payments.length'),3)
+
     def test_payments_all_groups_search_filters_sort_and_arrows(self):
         self.login();self.seed();self.nav('Оплата');self.assertEqual(self.page.locator('.group-tabs button').count(),3)
         old=self.page.evaluate('paymentGroupId');self.page.get_by_role('button',name='Следующая группа').click();self.assertNotEqual(self.page.evaluate('paymentGroupId'),old)
