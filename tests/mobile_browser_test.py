@@ -165,6 +165,23 @@ class MobileBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate('(id)=>finance.groups.find(g=>g.id===id).archived',group_id))
         self.page.reload();self.assertTrue(self.page.evaluate('(id)=>finance.groups.find(g=>g.id===id).archived',group_id))
 
+    def test_unpaid_filter_in_month_without_charges_shows_students(self):
+        self.login(); self.seed()
+        self.page.evaluate('monthIndex=11;yearIndex=2026;navigate("payments")')
+        self.page.click('#chipUnpaid')
+        self.assertEqual(self.page.locator('#list .tile').count(),2)
+        self.assertIn('Нет начисления',self.page.locator('#list').inner_text())
+        self.page.click('#chipPaid')
+        self.assertEqual(self.page.locator('#list .tile').count(),0)
+        self.assertIn('За 2026-12',self.page.locator('#list').inner_text())
+        self.page.get_by_role('button',name='Посмотреть 2026-11').click()
+        self.assertEqual(self.page.evaluate('monthIndex'),10)
+        self.assertEqual(self.page.locator('#list .tile').count(),0)
+        self.page.get_by_role('button',name='Следующая группа').click()
+        self.assertGreater(self.page.locator('#list .tile').count(),0)
+        self.assertEqual(self.page.evaluate('groupFilter'),'paid')
+        self.assertEqual(self.page.evaluate('finance.charges.filter(c=>c.period==="2026-12").length'),0)
+
     def test_payments_all_groups_search_filters_sort_and_arrows(self):
         self.login();self.seed();self.nav('Оплата');self.assertEqual(self.page.locator('.group-tabs button').count(),3)
         old=self.page.evaluate('paymentGroupId');self.page.get_by_role('button',name='Следующая группа').click();self.assertNotEqual(self.page.evaluate('paymentGroupId'),old)
