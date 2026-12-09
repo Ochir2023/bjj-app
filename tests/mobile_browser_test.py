@@ -112,7 +112,9 @@ class MobileBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.locator('#modalExp').is_visible())
 
     def test_reconciliation_shows_each_payment_and_possible_duplicate(self):
-        self.login(); self.add()
+        self.login()
+        self.page.evaluate('monthIndex=10;yearIndex=2026;render()')
+        self.add()
         self.page.evaluate("""async () => {
           const id = students[0].id;
           await financialAction(f => {
@@ -164,6 +166,23 @@ class MobileBrowserTests(unittest.TestCase):
         self.page.get_by_role('button',name='Настройки группы',exact=True).click();self.page.get_by_role('button',name='Архивировать группу').click();self.page.wait_for_function('currentScreen==="groups"')
         self.assertTrue(self.page.evaluate('(id)=>finance.groups.find(g=>g.id===id).archived',group_id))
         self.page.reload();self.assertTrue(self.page.evaluate('(id)=>finance.groups.find(g=>g.id===id).archived',group_id))
+
+    def test_unpaid_filter_in_month_without_charges_shows_students(self):
+        self.login(); self.seed()
+        self.page.evaluate('monthIndex=11;yearIndex=2026;navigate("payments")')
+        self.page.click('#chipUnpaid')
+        self.assertEqual(self.page.locator('#list .tile').count(),2)
+        self.assertIn('Нет начисления',self.page.locator('#list').inner_text())
+        self.page.click('#chipPaid')
+        self.assertEqual(self.page.locator('#list .tile').count(),0)
+        self.assertIn('За 2026-12',self.page.locator('#list').inner_text())
+        self.page.get_by_role('button',name='Посмотреть 2026-11').click()
+        self.assertEqual(self.page.evaluate('monthIndex'),10)
+        self.assertEqual(self.page.locator('#list .tile').count(),0)
+        self.page.get_by_role('button',name='Следующая группа').click()
+        self.assertGreater(self.page.locator('#list .tile').count(),0)
+        self.assertEqual(self.page.evaluate('groupFilter'),'paid')
+        self.assertEqual(self.page.evaluate('finance.charges.filter(c=>c.period==="2026-12").length'),0)
 
     def test_payments_all_groups_search_filters_sort_and_arrows(self):
         self.login();self.seed();self.nav('Оплата');self.assertEqual(self.page.locator('.group-tabs button').count(),3)
