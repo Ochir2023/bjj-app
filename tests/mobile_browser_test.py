@@ -198,7 +198,8 @@ class MobileBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator('#list .tile').count(),4)
         self.assertIn('Александр Константинович Михайлов',self.page.locator('#list').inner_text())
         self.page.locator('#list .tile').first.click()
-        self.assertTrue(self.page.locator('#modalInfo').is_visible())
+        self.assertTrue(self.page.locator('#financialModal').is_visible())
+        self.assertIn('Добавить оплату',self.page.locator('#financialModal').inner_text())
         self.assertEqual(self.page.evaluate('finance.payments.length'),3)
 
     def test_payments_all_groups_search_filters_sort_and_arrows(self):
