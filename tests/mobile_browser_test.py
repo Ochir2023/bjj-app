@@ -202,7 +202,7 @@ class MobileBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate('finance.payments.length'),3)
 
     def test_payments_all_groups_search_filters_sort_and_arrows(self):
-        self.login();self.seed();self.nav('Оплата');self.assertEqual(self.page.locator('.group-tabs button').count(),3)
+        self.login();self.seed();self.nav('Оплата');self.assertEqual(self.page.locator('.group-tabs button').count(),4)
         old=self.page.evaluate('paymentGroupId');self.page.get_by_role('button',name='Следующая группа').click();self.assertNotEqual(self.page.evaluate('paymentGroupId'),old)
         self.page.fill('#searchInput','Мария Соколова');self.assertEqual(self.page.locator('#list .tile').count(),1)
         self.assertIn('Взрослая',self.page.locator('#list').inner_text())
